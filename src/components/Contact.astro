@@ -71,22 +71,6 @@ const fallbackOffice = offices[0];
             <label for="contact-honey">Leave this field empty</label>
             <input type="text" id="contact-honey" name="_honey" tabindex="-1" autocomplete="off" />
           </div>
-
-          <div>
-            <label for="location" class="block text-sm font-medium text-text mb-1.5">Location</label>
-            <select
-              id="location"
-              name="location"
-              required
-              class="w-full px-4 py-3 bg-input-bg border border-border rounded-xl text-text focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-            >
-              <option value="" disabled selected>Choose an office</option>
-              {offices.map((office) => (
-                <option value={office.name} data-email={office.email}>{office.name} — {office.address}</option>
-              ))}
-            </select>
-          </div>
-
           <div>
             <label for="name" class="block text-sm font-medium text-text mb-1.5">Full Name</label>
             <input
@@ -122,6 +106,21 @@ const fallbackOffice = offices[0];
               class="w-full px-4 py-3 bg-input-bg border border-border rounded-xl text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
               placeholder="(704) 555-0123"
             />
+          </div>
+
+          <div>
+            <label for="location" class="block text-sm font-medium text-text mb-1.5">Location</label>
+            <select
+              id="location"
+              name="location"
+              required
+              class="w-full px-4 py-3 bg-input-bg border border-border rounded-xl text-text focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            >
+              <option value="" disabled selected>Choose an office</option>
+              {offices.map((office) => (
+                <option value={office.name} data-email={office.email}>{office.name} — {office.address}</option>
+              ))}
+            </select>
           </div>
 
           <div>
