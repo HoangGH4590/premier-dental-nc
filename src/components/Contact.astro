@@ -1,3 +1,12 @@
+---
+// The first office is the no-JS fallback recipient: without JavaScript the form can't switch its action.
+const offices = [
+  { name: 'Albemarle', address: '1122 North 6th St', phone: '(704) 982-5516', phoneTel: '7049825516', email: 'premierdental@outlook.com' },
+  { name: 'Charlotte', address: '2100 N Davidson St', phone: '(704) 688-7120', phoneTel: '7046887120', email: 'info@stellardentalnoda.com' },
+];
+const fallbackOffice = offices[0];
+---
+
 <section id="contact" class="py-20 lg:py-28 bg-bg-alt" aria-labelledby="contact-heading">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="grid lg:grid-cols-2 gap-12 lg:gap-16">
@@ -54,7 +63,7 @@
         <h3 class="font-heading text-2xl font-semibold text-text mb-2">Request an Appointment</h3>
         <p class="text-sm text-text-muted mb-6">We'll reach out within the same business day.</p>
 
-        <form action="https://formsubmit.co/premierdental@outlook.com" method="POST" class="space-y-5" id="contact-form">
+        <form action={`https://formsubmit.co/${fallbackOffice.email}`} method="POST" class="space-y-5" id="contact-form">
           <input type="hidden" name="_subject" value="New appointment request - premierdentalnc.com" />
           <input type="hidden" name="_template" value="table" />
           <input type="hidden" name="_next" value="https://premierdentalnc.com/#contact-sent" />
@@ -62,7 +71,6 @@
             <label for="contact-honey">Leave this field empty</label>
             <input type="text" id="contact-honey" name="_honey" tabindex="-1" autocomplete="off" />
           </div>
-
           <div>
             <label for="name" class="block text-sm font-medium text-text mb-1.5">Full Name</label>
             <input
@@ -101,6 +109,21 @@
           </div>
 
           <div>
+            <label for="location" class="block text-sm font-medium text-text mb-1.5">Location</label>
+            <select
+              id="location"
+              name="location"
+              required
+              class="w-full px-4 py-3 bg-input-bg border border-border rounded-xl text-text focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            >
+              <option value="" disabled selected>Choose an office</option>
+              {offices.map((office) => (
+                <option value={office.name} data-email={office.email}>{office.name} — {office.address}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
             <label for="preferred_time" class="block text-sm font-medium text-text mb-1.5">Preferred Date / Time <span class="font-normal text-text-muted">(optional)</span></label>
             <input
               type="text"
@@ -134,10 +157,10 @@
               Thank you! We'll be in touch.
             </p>
             <p data-status="error" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              Sorry, we couldn't send your request. Please call our Albemarle office at
-              <a href="tel:7049825516" class="font-semibold underline">(704) 982-5516</a>
-              or our Charlotte office at
-              <a href="tel:7046887120" class="font-semibold underline">(704) 688-7120</a>.
+              Sorry, we couldn't send your request. Please call
+              <span data-error-office="">our Albemarle office at <a href="tel:7049825516" class="font-semibold underline">(704) 982-5516</a> or our Charlotte office at <a href="tel:7046887120" class="font-semibold underline">(704) 688-7120</a></span>{offices.map((office) => (
+                <span data-error-office={office.name} class="hidden">our {office.name} office at <a href={`tel:${office.phoneTel}`} class="font-semibold underline">{office.phone}</a></span>
+              ))}.
             </p>
           </div>
         </form>
@@ -147,25 +170,68 @@
 </section>
 
 <script>
-  const AJAX_ENDPOINT = 'https://formsubmit.co/ajax/premierdental@outlook.com';
+  const FORMSUBMIT_BASE = 'https://formsubmit.co';
+  const SUBJECT_PREFIX = 'New appointment request';
+  const SITE_NAME = 'premierdentalnc.com';
   const REQUEST_TIMEOUT_MS = 15000;
 
   const form = document.getElementById('contact-form') as HTMLFormElement | null;
 
   if (form) {
     const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+    const locationSelect = form.querySelector('select[name="location"]') as HTMLSelectElement;
+    const subjectInput = form.querySelector('input[name="_subject"]') as HTMLInputElement;
     const successMsg = form.querySelector('[data-status="success"]') as HTMLElement;
     const errorMsg = form.querySelector('[data-status="error"]') as HTMLElement;
+    const errorOfficeSpans = Array.from(errorMsg.querySelectorAll<HTMLElement>('[data-error-office]'));
     const originalText = btn.textContent;
+    const fallbackAction = form.action;
 
-    const showStatus = (status: 'success' | 'error' | null) => {
+    const selectedEmail = () => locationSelect.selectedOptions[0]?.dataset.email;
+
+    const syncLocation = () => {
+      const email = selectedEmail();
+      form.action = email ? `${FORMSUBMIT_BASE}/${email}` : fallbackAction;
+      subjectInput.value = locationSelect.value
+        ? `${SUBJECT_PREFIX} (${locationSelect.value}) - ${SITE_NAME}`
+        : `${SUBJECT_PREFIX} - ${SITE_NAME}`;
+    };
+
+    const selectLocation = (name: string | null) => {
+      const match = Array.from(locationSelect.options).find(
+        (o) => o.value && o.value.toLowerCase() === name?.trim().toLowerCase()
+      );
+      if (match) {
+        locationSelect.value = match.value;
+        syncLocation();
+      }
+    };
+
+    const showStatus = (status: 'success' | 'error' | null, office = '') => {
       successMsg.classList.toggle('hidden', status !== 'success');
       errorMsg.classList.toggle('hidden', status !== 'error');
+      const known = errorOfficeSpans.some((s) => s.dataset.errorOffice === office);
+      errorOfficeSpans.forEach((s) => {
+        s.classList.toggle('hidden', s.dataset.errorOffice !== (known ? office : ''));
+      });
     };
 
     // The no-JS fallback reveals the message via :target; hand visibility over to this script.
     successMsg.classList.remove('target:block');
     showStatus(window.location.hash === '#contact-sent' ? 'success' : null);
+
+    locationSelect.addEventListener('change', syncLocation);
+    selectLocation(new URLSearchParams(window.location.search).get('location'));
+
+    // Office links (e.g. "/?location=charlotte#contact") preselect without a reload when already on this page.
+    document.querySelectorAll<HTMLAnchorElement>('a[data-preselect-location]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        if (link.pathname !== window.location.pathname) return;
+        e.preventDefault();
+        selectLocation(link.dataset.preselectLocation ?? null);
+        document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+      });
+    });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -175,12 +241,17 @@
 
       if (data._honey) {
         form.reset();
+        syncLocation();
         showStatus('success');
         return;
       }
 
+      const office = data.location;
+      const email = selectedEmail();
+
       delete data._next;
       data._captcha = 'false';
+      data._subject = `${SUBJECT_PREFIX} (${office}) - ${SITE_NAME}`;
 
       btn.disabled = true;
       btn.textContent = 'Sending...';
@@ -189,7 +260,8 @@
       const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
       try {
-        const res = await fetch(AJAX_ENDPOINT, {
+        if (!email) throw new Error(`No recipient for location "${office}"`);
+        const res = await fetch(`${FORMSUBMIT_BASE}/ajax/${email}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify(data),
@@ -200,10 +272,11 @@
           throw new Error(body?.message || `Request failed with status ${res.status}`);
         }
         form.reset();
+        syncLocation();
         showStatus('success');
       } catch (err) {
         console.error('Contact form submission failed:', err);
-        showStatus('error');
+        showStatus('error', office);
       } finally {
         clearTimeout(timeout);
         btn.disabled = false;
