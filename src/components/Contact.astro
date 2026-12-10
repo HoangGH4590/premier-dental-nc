@@ -54,7 +54,15 @@
         <h3 class="font-heading text-2xl font-semibold text-text mb-2">Request an Appointment</h3>
         <p class="text-sm text-text-muted mb-6">We'll reach out within the same business day.</p>
 
-        <form action="https://formspree.io/f/premierdental@outlook.com" method="POST" class="space-y-5" id="contact-form">
+        <form action="https://formsubmit.co/premierdental@outlook.com" method="POST" class="space-y-5" id="contact-form">
+          <input type="hidden" name="_subject" value="New appointment request - premierdentalnc.com" />
+          <input type="hidden" name="_template" value="table" />
+          <input type="hidden" name="_next" value="https://premierdentalnc.com/#contact-sent" />
+          <div class="hidden" aria-hidden="true">
+            <label for="contact-honey">Leave this field empty</label>
+            <input type="text" id="contact-honey" name="_honey" tabindex="-1" autocomplete="off" />
+          </div>
+
           <div>
             <label for="name" class="block text-sm font-medium text-text mb-1.5">Full Name</label>
             <input
@@ -80,6 +88,30 @@
           </div>
 
           <div>
+            <label for="phone" class="block text-sm font-medium text-text mb-1.5">Phone Number</label>
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              required
+              autocomplete="tel"
+              class="w-full px-4 py-3 bg-input-bg border border-border rounded-xl text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              placeholder="(704) 555-0123"
+            />
+          </div>
+
+          <div>
+            <label for="preferred_time" class="block text-sm font-medium text-text mb-1.5">Preferred Date / Time <span class="font-normal text-text-muted">(optional)</span></label>
+            <input
+              type="text"
+              id="preferred_time"
+              name="preferred_time"
+              class="w-full px-4 py-3 bg-input-bg border border-border rounded-xl text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              placeholder="e.g. Weekday mornings, or Tue 3/10 at 10am"
+            />
+          </div>
+
+          <div>
             <label for="message" class="block text-sm font-medium text-text mb-1.5">How Can We Help?</label>
             <textarea
               id="message"
@@ -92,10 +124,22 @@
 
           <button
             type="submit"
-            class="w-full px-6 py-3.5 bg-primary text-white font-semibold rounded-full hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20"
+            class="w-full px-6 py-3.5 bg-primary text-white font-semibold rounded-full hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20 disabled:opacity-70 disabled:cursor-not-allowed"
           >
             Send Request
           </button>
+
+          <div id="contact-status" role="status" aria-live="polite">
+            <p id="contact-sent" data-status="success" class="hidden target:block rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+              Thank you! We'll be in touch.
+            </p>
+            <p data-status="error" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              Sorry, we couldn't send your request. Please call our Albemarle office at
+              <a href="tel:7049825516" class="font-semibold underline">(704) 982-5516</a>
+              or our Charlotte office at
+              <a href="tel:7046887120" class="font-semibold underline">(704) 688-7120</a>.
+            </p>
+          </div>
         </form>
       </div>
     </div>
@@ -103,19 +147,68 @@
 </section>
 
 <script>
-  const form = document.getElementById('contact-form') as HTMLFormElement;
-  form?.addEventListener('submit', (e) => {
-    e.preventDefault();
+  const AJAX_ENDPOINT = 'https://formsubmit.co/ajax/premierdental@outlook.com';
+  const REQUEST_TIMEOUT_MS = 15000;
+
+  const form = document.getElementById('contact-form') as HTMLFormElement | null;
+
+  if (form) {
     const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+    const successMsg = form.querySelector('[data-status="success"]') as HTMLElement;
+    const errorMsg = form.querySelector('[data-status="error"]') as HTMLElement;
     const originalText = btn.textContent;
-    btn.textContent = 'Thank you! We\'ll be in touch.';
-    btn.disabled = true;
-    btn.classList.add('opacity-70');
-    setTimeout(() => {
-      form.reset();
-      btn.textContent = originalText;
-      btn.disabled = false;
-      btn.classList.remove('opacity-70');
-    }, 3000);
-  });
+
+    const showStatus = (status: 'success' | 'error' | null) => {
+      successMsg.classList.toggle('hidden', status !== 'success');
+      errorMsg.classList.toggle('hidden', status !== 'error');
+    };
+
+    // The no-JS fallback reveals the message via :target; hand visibility over to this script.
+    successMsg.classList.remove('target:block');
+    showStatus(window.location.hash === '#contact-sent' ? 'success' : null);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showStatus(null);
+
+      const data = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+
+      if (data._honey) {
+        form.reset();
+        showStatus('success');
+        return;
+      }
+
+      delete data._next;
+      data._captcha = 'false';
+
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+      try {
+        const res = await fetch(AJAX_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(data),
+          signal: controller.signal,
+        });
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body || String(body.success) !== 'true') {
+          throw new Error(body?.message || `Request failed with status ${res.status}`);
+        }
+        form.reset();
+        showStatus('success');
+      } catch (err) {
+        console.error('Contact form submission failed:', err);
+        showStatus('error');
+      } finally {
+        clearTimeout(timeout);
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    });
+  }
 </script>
