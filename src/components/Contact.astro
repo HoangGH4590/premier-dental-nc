@@ -57,7 +57,7 @@
         <form action="https://formsubmit.co/premierdental@outlook.com" method="POST" class="space-y-5" id="contact-form">
           <input type="hidden" name="_subject" value="New appointment request - premierdentalnc.com" />
           <input type="hidden" name="_template" value="table" />
-          <input type="hidden" name="_next" value="https://premierdentalnc.com/?sent=1#contact" />
+          <input type="hidden" name="_next" value="https://premierdentalnc.com/#contact-sent" />
           <div class="hidden" aria-hidden="true">
             <label for="contact-honey">Leave this field empty</label>
             <input type="text" id="contact-honey" name="_honey" tabindex="-1" autocomplete="off" />
@@ -130,7 +130,7 @@
           </button>
 
           <div id="contact-status" role="status" aria-live="polite">
-            <p data-status="success" class="hidden rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <p id="contact-sent" data-status="success" class="hidden target:block rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
               Thank you! We'll be in touch.
             </p>
             <p data-status="error" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -163,10 +163,9 @@
       errorMsg.classList.toggle('hidden', status !== 'error');
     };
 
-    // Landing back here after the no-JS fallback redirect (_next).
-    if (new URLSearchParams(window.location.search).get('sent') === '1') {
-      showStatus('success');
-    }
+    // The no-JS fallback reveals the message via :target; hand visibility over to this script.
+    successMsg.classList.remove('target:block');
+    showStatus(window.location.hash === '#contact-sent' ? 'success' : null);
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
