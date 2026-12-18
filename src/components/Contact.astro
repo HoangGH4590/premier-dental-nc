@@ -1,10 +1,10 @@
 ---
-// The first office is the no-JS fallback recipient: without JavaScript the form can't switch its action.
+// All requests go to one inbox; the chosen office is carried in the subject and the Location field.
+const recipient = 'premierdental@outlook.com';
 const offices = [
-  { name: 'Albemarle', address: '1122 North 6th St', phone: '(704) 982-5516', phoneTel: '7049825516', email: 'premierdental@outlook.com' },
-  { name: 'Charlotte', address: '2100 N Davidson St', phone: '(704) 688-7120', phoneTel: '7046887120', email: 'info@stellardentalnoda.com' },
+  { name: 'Albemarle', address: '1122 North 6th St', phone: '(704) 982-5516', phoneTel: '7049825516' },
+  { name: 'Charlotte', address: '2100 N Davidson St', phone: '(704) 688-7120', phoneTel: '7046887120' },
 ];
-const fallbackOffice = offices[0];
 ---
 
 <section id="contact" class="py-20 lg:py-28 bg-bg-alt" aria-labelledby="contact-heading">
@@ -63,7 +63,13 @@ const fallbackOffice = offices[0];
         <h3 class="font-heading text-2xl font-semibold text-text mb-2">Request an Appointment</h3>
         <p class="text-sm text-text-muted mb-6">We'll reach out within the same business day.</p>
 
-        <form action={`https://formsubmit.co/${fallbackOffice.email}`} method="POST" class="space-y-5" id="contact-form">
+        <form
+          action={`https://formsubmit.co/${recipient}`}
+          data-ajax-endpoint={`https://formsubmit.co/ajax/${recipient}`}
+          method="POST"
+          class="space-y-5"
+          id="contact-form"
+        >
           <input type="hidden" name="_subject" value="New appointment request - premierdentalnc.com" />
           <input type="hidden" name="_template" value="table" />
           <input type="hidden" name="_next" value="https://premierdentalnc.com/#contact-sent" />
@@ -112,13 +118,13 @@ const fallbackOffice = offices[0];
             <label for="location" class="block text-sm font-medium text-text mb-1.5">Location</label>
             <select
               id="location"
-              name="location"
+              name="Location"
               required
               class="w-full px-4 py-3 bg-input-bg border border-border rounded-xl text-text focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
             >
               <option value="" disabled selected>Choose an office</option>
               {offices.map((office) => (
-                <option value={office.name} data-email={office.email}>{office.name} — {office.address}</option>
+                <option value={office.name}>{office.name} — {office.address}</option>
               ))}
             </select>
           </div>
@@ -170,7 +176,6 @@ const fallbackOffice = offices[0];
 </section>
 
 <script>
-  const FORMSUBMIT_BASE = 'https://formsubmit.co';
   const SUBJECT_PREFIX = 'New appointment request';
   const SITE_NAME = 'premierdentalnc.com';
   const REQUEST_TIMEOUT_MS = 15000;
@@ -179,19 +184,15 @@ const fallbackOffice = offices[0];
 
   if (form) {
     const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
-    const locationSelect = form.querySelector('select[name="location"]') as HTMLSelectElement;
+    const ajaxEndpoint = form.dataset.ajaxEndpoint as string;
+    const locationSelect = form.querySelector('select[name="Location"]') as HTMLSelectElement;
     const subjectInput = form.querySelector('input[name="_subject"]') as HTMLInputElement;
     const successMsg = form.querySelector('[data-status="success"]') as HTMLElement;
     const errorMsg = form.querySelector('[data-status="error"]') as HTMLElement;
     const errorOfficeSpans = Array.from(errorMsg.querySelectorAll<HTMLElement>('[data-error-office]'));
     const originalText = btn.textContent;
-    const fallbackAction = form.action;
-
-    const selectedEmail = () => locationSelect.selectedOptions[0]?.dataset.email;
 
     const syncLocation = () => {
-      const email = selectedEmail();
-      form.action = email ? `${FORMSUBMIT_BASE}/${email}` : fallbackAction;
       subjectInput.value = locationSelect.value
         ? `${SUBJECT_PREFIX} (${locationSelect.value}) - ${SITE_NAME}`
         : `${SUBJECT_PREFIX} - ${SITE_NAME}`;
@@ -246,8 +247,7 @@ const fallbackOffice = offices[0];
         return;
       }
 
-      const office = data.location;
-      const email = selectedEmail();
+      const office = data.Location;
 
       delete data._next;
       data._captcha = 'false';
@@ -260,8 +260,7 @@ const fallbackOffice = offices[0];
       const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
       try {
-        if (!email) throw new Error(`No recipient for location "${office}"`);
-        const res = await fetch(`${FORMSUBMIT_BASE}/ajax/${email}`, {
+        const res = await fetch(ajaxEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify(data),
